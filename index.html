@@ -111,14 +111,15 @@ table{width:100%;border-collapse:collapse;font-size:12px}th{text-align:left;back
 
 <div id="statementSheet" style="position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:400;display:none;align-items:flex-end;justify-content:center" onclick="if(event.target===this) closeStatementSheet()"><div style="background:#fff;width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px 30px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:18px">📄 Account Statement</b><span onclick="closeStatementSheet()" style="cursor:pointer;font-size:22px">✕</span></div><p style="font-size:12px;color:#64748B;margin:6px 0 12px">Tap any transaction to view its slip alone.</p><input id="stmtSearch" placeholder="🔍 Search sender / description / ID" oninput="renderHistory()" style="margin-bottom:8px"><div style="display:flex;gap:8px"><select id="stmtDate" onchange="renderHistory()"><option value="All">All Dates</option><option value="Today">Today</option><option value="7">Last 7 Days</option><option value="30">Last 30 Days</option></select><select id="stmtType" onchange="renderHistory()"><option value="All">All Types</option><option value="Credit">Credit Only</option><option value="Debit">Debit Only</option></select></div><div style="display:flex;gap:8px;margin:12px 0"><div style="flex:1;background:#ECFDF5;border-radius:12px;padding:10px;text-align:center"><div style="font-size:11px;color:#047857">TOTAL CREDIT</div><b id="stmtTotalCredit" style="color:#047857">$0.00</b></div><div style="flex:1;background:#FEF2F2;border-radius:12px;padding:10px;text-align:center"><div style="font-size:11px;color:#991B1B">TOTAL DEBIT</div><b id="stmtTotalDebit" style="color:#DC2626">$0.00</b></div></div><div class="tabs"><div class="tab active" id="tabAll" onclick="setHistoryTab('All')">All</div><div class="tab" id="tabChecking" onclick="setHistoryTab('Checking')">Checking</div><div class="tab" id="tabSavings" onclick="setHistoryTab('Savings')">Savings</div></div><div style="overflow-x:auto"><table style="min-width:520px"><thead><tr><th>Date</th><th>Sender / Description</th><th>Amount</th><th>Balance After</th></tr></thead><tbody id="txList"></tbody></table></div><button class="btn btn-gold" style="margin-top:12px" onclick="downloadFullStatement()">🧾 Download Full Statement (PDF)</button><button class="btn btn-white" style="margin-top:8px" onclick="closeStatementSheet()">Close</button></div></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const ADMIN_EMAIL="deprinxc21@gmail.com";const ADMIN_PASS="PALACE1234";
+
 const CUR=[{code:"USD",name:"US Dollar",sym:"$",flag:"🇺🇸",rate:1},{code:"EUR",name:"Euro",sym:"€",flag:"🇪🇺",rate:.92},{code:"GBP",name:"British Pound",sym:"£",flag:"🇬🇧",rate:.79},{code:"NGN",name:"Naira",sym:"₦",flag:"🇳🇬",rate:1550},{code:"JPY",name:"Japanese Yen",sym:"¥",flag:"🇯🇵",rate:149.5},{code:"KRW",name:"Korean Won",sym:"₩",flag:"🇰🇷",rate:1380},{code:"CAD",name:"Canadian",sym:"$",flag:"🇨🇦",rate:1.36},{code:"AUD",name:"Australian",sym:"$",flag:"🇦🇺",rate:1.52},{code:"CHF",name:"Swiss Franc",sym:"CHF",flag:"🇨🇭",rate:.88},{code:"AED",name:"UAE Dirham",sym:"د.إ",flag:"🇦🇪",rate:3.67},{code:"CNY",name:"Chinese Yuan",sym:"¥",flag:"🇨🇳",rate:7.24},{code:"INR",name:"Indian Rupee",sym:"₹",flag:"🇮🇳",rate:83.2},{code:"ZAR",name:"Rand",sym:"R",flag:"🇿🇦",rate:18.5},{code:"BRL",name:"Real",sym:"R$",flag:"🇧🇷",rate:5.05},{code:"SGD",name:"Singapore",sym:"S$",flag:"🇸🇬",rate:1.34}];
 const COUNTRIES=[{name:"United States",code:"US",fields:[{id:"routing",label:"Routing Number *",ph:"9-digit routing"},{id:"acct",label:"Account Number *",ph:"Account number"}]},{name:"United Kingdom",code:"UK",fields:[{id:"sort",label:"Sort Code *",ph:"e.g. 20-00-00"},{id:"acct",label:"Account Number *",ph:"8-digit"}]},{name:"Canada",code:"CA",fields:[{id:"transit",label:"Transit Number *",ph:"Transit"},{id:"inst",label:"Institution Number *",ph:"Institution"},{id:"acct",label:"Account Number *",ph:"Account"}]},{name:"Germany / France / EU",code:"EU",fields:[{id:"iban",label:"IBAN *",ph:"IBAN"},{id:"bic",label:"BIC / SWIFT *",ph:"BIC"}]},{name:"South Korea",code:"KR",fields:[{id:"bankkr",label:"Recipient Bank in Korea *",ph:"e.g. KB Kookmin"},{id:"acct",label:"Account Number *",ph:"Account"}]},{name:"Japan",code:"JP",fields:[{id:"bankjp",label:"Bank Name *",ph:"e.g. MUFG"},{id:"branch",label:"Branch *",ph:"Branch"},{id:"acct",label:"Account Number *",ph:"Account"}]},{name:"Nigeria",code:"NG",fields:[{id:"bankng",label:"Recipient Bank *",ph:"e.g. GTBank"},{id:"acct",label:"Account Number *",ph:"10-digit"}]},{name:"India",code:"IN",fields:[{id:"ifsc",label:"IFSC Code *",ph:"IFSC"},{id:"acct",label:"Account Number *",ph:"Account"}]},{name:"United Arab Emirates",code:"AE",fields:[{id:"iban",label:"IBAN *",ph:"IBAN"},{id:"bic",label:"SWIFT *",ph:"SWIFT"}]},{name:"Australia",code:"AU",fields:[{id:"bsb",label:"BSB *",ph:"BSB"},{id:"acct",label:"Account Number *",ph:"Account"}]},{name:"Other Country",code:"OTHER",fields:[{id:"swift",label:"SWIFT / BIC *",ph:"SWIFT"},{id:"iban",label:"IBAN or Account *",ph:"IBAN"}]}];
 const PLATFORMS=[{name:"Bank Transfer",fields:[]},{name:"PayPal",fields:[{id:"paypalEmail",label:"PayPal Email *",ph:"Recipient PayPal email"}]},{name:"Zelle",fields:[{id:"zelle",label:"Zelle Email or Phone *",ph:"Zelle email or phone"}]},{name:"Cash App",fields:[{id:"cashtag",label:"Cash App $Cashtag *",ph:"e.g. $JohnDoe"}]},{name:"Revolut",fields:[{id:"revtag",label:"Revolut Tag / Phone *",ph:"Revolut tag"}]},{name:"Wise Transfer",fields:[{id:"wiseEmail",label:"Wise Email *",ph:"Wise email"}]}];
 function opt(){return CUR.map(c=>`<option value="${c.code}">${c.flag} ${c.code} - ${c.name}</option>`).join('')}function getC(c){return CUR.find(x=>x.code===c)}function num(v){return Number(String(v||"").replace(/[^0-9.-]/g,""))||0}function fmtDate(d){return new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})+' '+new Date(d).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}function customerTxLabel(value){return String(value||"").replace(/\badmin\b/gi,"").replace(/\s{2,}/g," ").replace(/\s+—\s+—/g," —").replace(/^\s*[—-]\s*|\s*[—-]\s*$/g,"").trim()}function genTxId(){return 'TXN'+Math.floor(100000000+Math.random()*900000000)}function genSession(){return 'SES'+Math.floor(1000000000+Math.random()*9000000000)}function genBTCAddr(){return 'bc1q'+Math.random().toString(36).slice(2,12)+Math.random().toString(36).slice(2,12)}function genRouting(){return ''+Math.floor(100000000+Math.random()*900000000)}function genSwift(){return 'EXPL'+['US33','GB22','NG01','JP11'][Math.floor(Math.random()*4)]+'XXX'}
-function saveCust(){try{localStorage.setItem("explorer_customers",JSON.stringify(customers))}catch(e){}}function loadCust(){try{let d=localStorage.getItem("explorer_customers");if(d) customers=JSON.parse(d)}catch(e){customers=[]}}
-let customers=[];loadCust();let currentUser=null,lastCreated="",lastReceipt=null,selectedTx=null;let isAdmin=false;let showAllCurr=false;let historyTab='All';let cardVisible=false;let balanceHidden=false;let btcPrice=68000;
+function saveCust(){}function loadCust(){}
+let customers=[];let currentUser=null,lastCreated="",lastReceipt=null,selectedTx=null;let isAdmin=false;let showAllCurr=false;let historyTab='All';let cardVisible=false;let balanceHidden=false;let btcPrice=68000;
 function updateTopButton(){let b=document.getElementById('topAuthBtn');if(currentUser){b.innerText='Logout →';b.style.background='#DC2626';b.style.color='#fff'}else{b.innerText='Log in →';b.style.background='#FFD700';b.style.color='#000'}}
 function topAuthClick(){if(currentUser)logout();else showPage('login')}
 function toggleCurr(){showAllCurr=!showAllCurr;document.getElementById('homeCurrAll').classList.toggle('hidden',!showAllCurr)}
@@ -139,7 +140,7 @@ function onCountryChange(){let code=document.getElementById('trCountry')?.value|
 function onPlatformChange(){let p=PLATFORMS.find(x=>x.name===document.getElementById('trPlatform').value);let el=document.getElementById('platformFields');if(!el)return;el.innerHTML=p.fields.map(f=>`<label>${f.label}</label><input id="pf_${f.id}" placeholder="${f.ph}">`).join('')||'<p style="font-size:12px;color:#64748B">Bank Transfer — complete country details below.</p>';let countryBox=document.getElementById('countryBox');if(countryBox) countryBox.style.display=(p.name==='Bank Transfer'?'block':'none')}
 function onTransferTypeChange(){let t=document.getElementById('trType').value;if(t==='Local Transfer')document.getElementById('trCountry').value='NG';else if(t==='Wire Transfer')document.getElementById('trCountry').value='US';onCountryChange()}
 function render(){document.getElementById('homeCurr').innerHTML='<div class="currGrid">'+CUR.slice(0,6).map(c=>`<div class="currBox"><span style="font-size:18px">${c.flag}</span><b>${c.code}</b><span>1 USD = ${c.rate.toLocaleString()}</span></div>`).join('')+'</div>';document.getElementById('homeCurrAll').innerHTML='<div class="currGrid">'+CUR.slice(6).map(c=>`<div class="currBox"><span style="font-size:18px">${c.flag}</span><b>${c.code}</b><span>1 USD = ${c.rate.toLocaleString()}</span></div>`).join('')+'</div>';document.getElementById('aCurr').innerHTML=opt();document.getElementById('lCurr').innerHTML=opt();document.getElementById('exFrom').innerHTML=opt();document.getElementById('exTo').innerHTML=opt();document.getElementById('aCreated').value=new Date().toISOString().split('T')[0];
-if(customers.length){document.getElementById('custList').innerHTML=customers.map(c=>{let sym=getC(c.curr).sym;let tc=(c.txs||[]).filter(t=>t.amount>0).reduce((s,t)=>s+t.amount,0);let td=Math.abs((c.txs||[]).filter(t=>t.amount<0).reduce((s,t)=>s+t.amount,0));return `<div class="custCard"><div style="display:flex;justify-content:space-between"><div><h3>${c.name}</h3><span style="font-size:12px;color:#64748B">${c.email} • ${c.curr}</span></div><span class="badge">${c.curr}</span></div><div class="custGrid"><div><b>Phone</b>${c.phone||'-'}</div><div><b>Occupation</b>${c.occupation||'-'}</div><div><b>Checking</b>${sym} ${c.checking.toLocaleString()}</div><div><b>Savings</b>${sym} ${c.savings.toLocaleString()}</div><div><b>BTC</b>${(c.btcBalance||0).toFixed(6)} BTC</div><div><b>Loan Balance</b>${sym} ${(c.loanBalance||0).toLocaleString()}</div></div><div style="font-size:12px;background:#F8FAFC;padding:10px;border-radius:10px;line-height:1.7"><b>Checking:</b> ${c.currAcct}<br><b>Savings:</b> ${c.savAcct}<br><b>Routing:</b> ${c.routing} | <b>SWIFT:</b> ${c.swift}<br><b>BTC Address:</b> ${c.btcAddress}<br><b>User ID:</b> ${c.id} | <b>Password:</b> ${c.pass} | <b>Transfer PIN:</b> ${c.pin}<br><b>Card:</b> ${c.cardNum} | <b>Status:</b> ${c.frozen?'FROZEN':'ACTIVE'}<br><b>Total Credit:</b> ${sym} ${tc.toLocaleString()} | <b>Total Debit:</b> ${sym} ${td.toLocaleString()}</div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-blue" style="flex:1;padding:10px;font-size:12px" onclick="goToCustomerLogin('${c.id}')">Login as Customer →</button><button class="btn btn-gold" style="flex:1;padding:10px;font-size:12px" onclick="document.getElementById('lID').value='${c.id}';document.getElementById('lID').scrollIntoView({behavior:'smooth'})">Load Funds</button></div></div>`}).join('')}
+if(customers.length){document.getElementById('custList').innerHTML=customers.map(c=>{let sym=getC(c.curr).sym;let tc=(c.txs||[]).filter(t=>t.amount>0).reduce((s,t)=>s+t.amount,0);let td=Math.abs((c.txs||[]).filter(t=>t.amount<0).reduce((s,t)=>s+t.amount,0));return `<div class="custCard"><div style="display:flex;justify-content:space-between"><div><h3>${c.name}</h3><span style="font-size:12px;color:#64748B">${c.email} • ${c.curr}</span></div><span class="badge">${c.curr}</span></div><div class="custGrid"><div><b>Phone</b>${c.phone||'-'}</div><div><b>Occupation</b>${c.occupation||'-'}</div><div><b>Checking</b>${sym} ${c.checking.toLocaleString()}</div><div><b>Savings</b>${sym} ${c.savings.toLocaleString()}</div><div><b>BTC</b>${(c.btcBalance||0).toFixed(6)} BTC</div><div><b>Loan Balance</b>${sym} ${(c.loanBalance||0).toLocaleString()}</div></div><div style="font-size:12px;background:#F8FAFC;padding:10px;border-radius:10px;line-height:1.7"><b>Checking:</b> ${c.currAcct}<br><b>Savings:</b> ${c.savAcct}<br><b>Routing:</b> ${c.routing} | <b>SWIFT:</b> ${c.swift}<br><b>BTC Address:</b> ${c.btcAddress}<br><b>User ID:</b> ${c.id}<br><b>Card:</b> ${c.cardNum} | <b>Status:</b> ${c.frozen?'FROZEN':'ACTIVE'}<br><b>Total Credit:</b> ${sym} ${tc.toLocaleString()} | <b>Total Debit:</b> ${sym} ${td.toLocaleString()}</div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-blue" style="flex:1;padding:10px;font-size:12px" onclick="goToCustomerLogin('${c.id}')">Login as Customer →</button><button class="btn btn-gold" style="flex:1;padding:10px;font-size:12px" onclick="document.getElementById('lID').value='${c.id}';document.getElementById('lID').scrollIntoView({behavior:'smooth'})">Load Funds</button><button class="btn btn-white" style="flex:1;padding:10px;font-size:12px" onclick="adminResetTransferPin('${c.id}')">Reset Transfer PIN</button></div></div>`}).join('')}
 else document.getElementById('custList').innerHTML='<p style="color:#64748B">No customers yet.</p>';
 let all=[];customers.forEach(c=>(c.txs||[]).forEach(t=>all.push({customer:c.name,...t})));all.sort((a,b)=>new Date(b.date)-new Date(a.date));document.getElementById('adminTx').innerHTML=all.length?'<div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Customer</th><th>Description</th><th>Amount</th><th>Balance After</th></tr></thead><tbody>'+all.slice(0,20).map(t=>`<tr><td>${fmtDate(t.date)}</td><td>${t.customer}</td><td>${t.sender||''} — ${t.description}</td><td style="color:${t.amount<0?'#DC2626':'#047857'}">${t.amount<0?'-':'+'}${t.currency} ${Math.abs(t.amount).toLocaleString()}</td><td>${t.currency} ${t.balanceAfter.toLocaleString()}</td></tr>`).join('')+'</tbody></table></div>':'<p style="font-size:12px;color:#64748B">No transactions yet.</p>';
 let loans=[];customers.forEach(c=>{(c.loanApps||[]).forEach(l=>loans.push({customer:c.name,email:c.email,...l}))});document.getElementById('adminLoans').innerHTML=loans.length?loans.map(l=>`<div style="background:#F8FAFC;border-radius:12px;padding:12px;margin-bottom:10px;font-size:13px;line-height:1.7"><b>${l.customer}</b> — ${l.email}<br><b>Loan Amount:</b> $${l.amount.toLocaleString()} | <b>Purpose:</b> ${l.purpose} | <b>Income:</b> $${l.income.toLocaleString()} | <b>Job:</b> ${l.job}<br><b>Disbursement Account:</b> ${l.disburseBank} — ${l.disburseAcct}<br><b>Status:</b> ${l.status} | <b>Date:</b> ${fmtDate(l.date)}<br><b>Repayments:</b><br>${(l.repayments||[]).map(r=>`• ${getC(r.currency||'USD')?.sym||'$'}${Number(r.amount||0).toLocaleString()} — ${r.method||'Payment request'} — Status: ${r.status||'Pending'} — Reference: ${r.txId} — ${fmtDate(r.date)}`).join('<br>')||'No repayments yet.'}<br><button class="btn btn-blue" style="width:auto;padding:8px 14px;font-size:12px;margin-top:6px" onclick="approveLoan('${l.id}')">Approve Loan → Disburse</button> <button class="btn btn-white" style="width:auto;padding:8px 14px;font-size:12px" onclick="rejectLoan('${l.id}')">Reject</button></div>`).join(''):'<p style="font-size:12px;color:#64748B">No loan applications yet.</p>';}
@@ -162,7 +163,7 @@ function openNotifications(){if(!currentUser)return;let n=currentUser.notificati
 function closeAction(){document.getElementById('actionPopup').classList.add('hidden')}
 function closeFull(){document.getElementById('fullPage').classList.remove('show')}
 function openFull(type){if(!currentUser&&type!=='loan'){alert('Please log in first.');return}let title='',html='';if(type==='transfer'){title='💸 Send Money';html=`<div class="card"><b>Transfer — Full Page</b><label>Transfer Type</label><select id="trType" onchange="onTransferTypeChange()"><option>Local Transfer</option><option>Wire Transfer</option><option>Transfer to Self</option></select><label>Send Via Platform *</label><select id="trPlatform" onchange="onPlatformChange()">${PLATFORMS.map(p=>`<option>${p.name}</option>`).join('')}</select><div id="platformFields"><p style="font-size:12px;color:#64748B">Bank Transfer — complete country details below.</p></div><div id="countryBox"><label>Destination Country</label><select id="trCountry" onchange="onCountryChange()"></select><div id="countryFields"></div></div><label>Recipient Full Name *</label><input id="trTo" placeholder="Recipient full legal name"><label>Recipient Bank Name *</label><input id="trBank" placeholder="Recipient bank name"><label>Amount *</label><input id="trAmt" type="text" inputmode="decimal" placeholder="e.g. 5000"><label>Currency</label><select id="trCurr">${opt()}</select><label>Payment Note</label><input id="trNote" placeholder="e.g. Family support"><label>Transfer PIN (4 digits) *</label><input id="trPin" type="password" maxlength="4" placeholder="Enter Transfer PIN"><button class="btn btn-blue" onclick="doTransfer()">Send Transfer →</button><p id="trMsg" style="font-size:12px;color:#047857"></p></div>`}else if(type==='bills'){title='🧾 Pay Bills';html=`<div class="card"><label>Bill Type</label><select id="billType"><option>Electricity</option><option>Internet / Data</option><option>TV Subscription</option><option>Airtime / Mobile</option><option>Rent</option><option>School Fees</option></select><label>Biller / Account Number</label><input id="billAcct" placeholder="Biller account or phone"><label>Amount</label><input id="billAmt" type="text" placeholder="Amount"><label>Transfer PIN</label><input id="billPin" type="password" maxlength="4" placeholder="4-digit PIN"><button class="btn btn-blue" onclick="doBill()">Pay Bill →</button></div>`}else if(type==='cheque'){title='▭ Cheque Deposit';html=`<div class="card"><label>Cheque Number</label><input id="chNum" placeholder="Cheque number"><label>Cheque Amount</label><input id="chAmt" type="text" placeholder="Amount"><label>Deposit To</label><select id="chAcct"><option>Checking Account</option><option>Savings Account</option></select><button class="btn btn-blue" onclick="doCheque()">Deposit Cheque →</button></div>`}else if(type==='btc'){title='₿ Bitcoin Wallet';let b=currentUser.btcBalance||0;html=`<div class="walletBox"><div style="font-size:12px;letter-spacing:1px">YOUR BTC BALANCE</div><b>${b.toFixed(8)} BTC</b><div style="font-size:13px">≈ $${(b*btcPrice).toLocaleString()} USD</div><div style="margin-top:10px;background:rgba(0,0,0,.2);padding:10px;border-radius:10px;font-size:12px;word-break:break-all"><b>Your BTC Wallet Address:</b><br>${currentUser.btcAddress}<br><button class="btn btn-gold" style="margin-top:8px;padding:8px;font-size:12px" onclick="copyText('${currentUser.btcAddress}')">📋 Copy Wallet Address</button></div></div><div class="card"><b>Send Bitcoin</b><label>Recipient BTC Wallet Address *</label><input id="btcTo" placeholder="e.g. bc1q..."><label>Amount in BTC *</label><input id="btcAmt" type="text" placeholder="e.g. 0.05"><label>Transfer PIN *</label><input id="btcPin" type="password" maxlength="4" placeholder="4-digit PIN"><button class="btn btn-blue" onclick="doSendBTC()">Send Bitcoin →</button></div><div class="card"><b>Receive Bitcoin — Simulate</b><label>Simulate Receive Amount (BTC)</label><input id="btcRecvAmt" placeholder="e.g. 0.01"><button class="btn btn-gold" onclick="doReceiveBTC()">Simulate Receive BTC →</button></div>`}else if(type==='crypto'){title='₿ Buy Crypto';html=`<div class="card"><label>Amount</label><input id="crAmt" type="text" placeholder="Amount"><label>Select Crypto</label><select id="crCoin"><option>Bitcoin (BTC)</option><option>USDT</option><option>Ethereum (ETH)</option></select><label>Transfer PIN</label><input id="crPin" type="password" maxlength="4" placeholder="4-digit PIN"><button class="btn btn-blue" onclick="doCrypto()">Buy Crypto →</button></div>`}else if(type==='beneficiary'){title='👤 Add Beneficiary';html=`<div class="card"><label>Full Name</label><input id="beName" placeholder="Full name"><label>Country</label><select id="beCountry">${COUNTRIES.map(c=>`<option>${c.name}</option>`).join('')}</select><label>Bank Name</label><input id="beBank" placeholder="Bank name"><label>Account Number / IBAN</label><input id="beAcct" placeholder="Account"><label>SWIFT / Routing</label><input id="beSwift" placeholder="SWIFT"><button class="btn btn-blue" onclick="doBeneficiary()">Save Beneficiary →</button></div>`}else if(type==='receive'){title='🏦 Receive Money';html=`<div class="card"><b>Use these details to receive money.</b><div class="acctFull"><b>Account Holder:</b> ${currentUser.name}<br><b>Bank Name:</b> Explorer Bank<br><b>Checking:</b> ${currentUser.currAcct}<br><b>Savings:</b> ${currentUser.savAcct}<br><b>Routing:</b> ${currentUser.routing}<br><b>SWIFT / BIC:</b> ${currentUser.swift}<br><b>Currency:</b> ${currentUser.curr}<br><b>BTC Wallet:</b> ${currentUser.btcAddress}</div><button class="btn btn-gold" onclick="copyText('Bank: Explorer Bank | Name: ${currentUser.name} | Checking: ${currentUser.currAcct} | Routing: ${currentUser.routing} | SWIFT: ${currentUser.swift}')">📋 Copy All Account Details</button></div>`}else if(type==='loan'){title='💰 Loan Application';html=`<div class="card"><b>Apply for Loan</b><label>Full Name</label><input id="loanName" value="${currentUser.name}"><label>Monthly Income (USD) *</label><input id="loanIncome" type="text" placeholder="e.g. 5000"><label>Occupation / Job *</label><input id="loanJob" value="${currentUser.occupation||''}"><label>Loan Amount Requested (USD) *</label><input id="loanAmt" type="text" placeholder="e.g. 10000"><label>Loan Purpose *</label><select id="loanPurpose"><option>Personal Loan</option><option>Business Loan</option><option>Education</option><option>House / Rent</option><option>Car Loan</option></select><label>Repayment Period</label><select id="loanPeriod"><option>3 Months</option><option>6 Months</option><option>12 Months</option><option>24 Months</option></select><label>Bank Name for Disbursement *</label><input id="loanBank" value="Explorer Bank"><label>Account Number for Disbursement *</label><input id="loanAcct" value="${currentUser.currAcct}"><label>Phone</label><input id="loanPhone" value="${currentUser.phone||''}"><button class="btn btn-blue" onclick="doLoanApply()">Submit Loan Application →</button></div><div class="card"><b>My Loan Applications</b><div id="myLoans"></div></div>`}else if(type==='loanRepay'){title='💳 Repay Loan — Secure';html=`<div class="card" style="background:#ECFDF5"><b>🔒 Secure Repayment Request</b><p style="font-size:12px;color:#475569">Submit a repayment request for admin review. Card details, PINs and CVVs are not collected here. Card payments must be completed through a secure payment provider.</p><div><b>Your Loan Balance:</b> ${getC(currentUser.curr).sym} ${(currentUser.loanBalance||0).toLocaleString()}</div></div><div class="card"><label>Repayment Amount (${currentUser.curr}) *</label><input id="repayAmt" type="text" inputmode="decimal" placeholder="e.g. 500"><label>Payment Method *</label><select id="repayMethod"><option>Bank Transfer</option><option>Secure Card Payment (provider integration required)</option></select><label>Payment Reference (if already paid)</label><input id="repayReference" maxlength="80" placeholder="Enter transfer / provider reference"><button class="btn btn-blue" onclick="doLoanRepay()">Submit Repayment Request →</button><p style="font-size:11px;color:#64748B;margin-top:8px">Do not enter your card number, PIN or CVV in this form.</p></div>`}document.getElementById('fullTitle').innerText=title;document.getElementById('fullBody').innerHTML=html;document.getElementById('fullPage').classList.add('show');if(type==='transfer') renderCountries();if(type==='loan'){let my=currentUser.loanApps||[];let el=document.getElementById('myLoans');if(el) el.innerHTML=my.length?my.map(l=>`<div style="font-size:13px;padding:8px 0;border-bottom:1px solid #F1F5F9"><b>$${l.amount.toLocaleString()}</b> — ${l.purpose} — ${l.status}</div>`).join(''):'<p style="font-size:12px;color:#64748B">No loan applications yet.</p>';}}
-function doTransfer(){if(!currentUser)return;let amt=num(document.getElementById('trAmt').value);let to=document.getElementById('trTo').value||'Recipient';let pin=document.getElementById('trPin').value;if(!amt) return alert('Enter amount');if(pin!==currentUser.pin) return alert('Incorrect Transfer PIN');if(amt>currentUser.checking) return alert('Insufficient balance in Checking');currentUser.checking-=amt;let tx={id:genTxId(),date:new Date().toISOString(),sender:currentUser.name,senderBank:'Explorer Bank',senderAcct:currentUser.currAcct,receiver:to,description:'Transfer to '+to+' — '+(document.getElementById('trNote').value||'Transfer'),amount:-amt,currency:currentUser.curr,account:'Checking',balanceAfter:currentUser.checking};addTx(currentUser,tx);saveCust();loadDashboard(currentUser);closeFull();openSingleTx(0);alert('Transfer successful!')}
+async function doTransfer(){if(!currentUser)return;let amt=num(document.getElementById('trAmt').value);let to=document.getElementById('trTo').value||'Recipient';let pin=document.getElementById('trPin').value;if(!amt) return alert('Enter amount');if(!/^\d{4}$/.test(pin)) return alert('Enter your 4-digit Transfer PIN');if(amt>currentUser.checking) return alert('Insufficient balance in Checking');try{const {data}=await window.explorerBankSupabase.auth.getSession();const token=data?.session?.access_token;if(!token)throw new Error('Please sign in again.');await window.verifyExplorerTransferPin(pin,token);}catch(e){return alert(e.message||'Transfer PIN verification failed.');}currentUser.checking-=amt;let tx={id:genTxId(),date:new Date().toISOString(),sender:currentUser.name,senderBank:'Explorer Bank',senderAcct:currentUser.currAcct,receiver:to,description:'Transfer to '+to+' — '+(document.getElementById('trNote').value||'Transfer'),amount:-amt,currency:currentUser.curr,account:'Checking',balanceAfter:currentUser.checking};addTx(currentUser,tx);saveCust();loadDashboard(currentUser);closeFull();openSingleTx(0);alert('Transfer successful!')}
 function doBill(){if(!currentUser)return;let amt=num(document.getElementById('billAmt').value);if(!amt) return alert('Enter amount');if(document.getElementById('billPin').value!==currentUser.pin) return alert('Incorrect PIN');currentUser.checking-=amt;let tx={id:genTxId(),date:new Date().toISOString(),sender:currentUser.name,senderBank:'Explorer Bank',senderAcct:currentUser.currAcct,receiver:document.getElementById('billType').value,description:'Bill Payment — '+document.getElementById('billType').value,amount:-amt,currency:currentUser.curr,account:'Checking',balanceAfter:currentUser.checking};addTx(currentUser,tx);saveCust();loadDashboard(currentUser);closeFull();openSingleTx(0);}
 function doCheque(){if(!currentUser)return;let amt=num(document.getElementById('chAmt').value);if(!amt) return alert('Enter amount');let toChecking=document.getElementById('chAcct').value.includes('Checking');if(toChecking) currentUser.checking+=amt; else currentUser.savings+=amt;let bal=toChecking?currentUser.checking:currentUser.savings;let tx={id:genTxId(),date:new Date().toISOString(),sender:'Cheque Deposit',senderBank:'Explorer Bank',senderAcct:'•••• 0000',receiver:currentUser.name,description:'Cheque Deposit — '+(document.getElementById('chNum').value||''),amount:amt,currency:currentUser.curr,account:toChecking?'Checking':'Savings',balanceAfter:bal};addTx(currentUser,tx);saveCust();loadDashboard(currentUser);closeFull();openSingleTx(0);}
 function doSendBTC(){if(!currentUser)return;let amt=num(document.getElementById('btcAmt').value);if(!amt) return alert('Enter BTC amount');if(document.getElementById('btcPin').value!==currentUser.pin) return alert('Incorrect PIN');currentUser.btcBalance=(currentUser.btcBalance||0)-amt;saveCust();loadDashboard(currentUser);closeFull();alert('Bitcoin sent!');}
@@ -198,4 +199,193 @@ function downloadSingleTx(){let el=document.getElementById('singleReceiptCapture
 async function shareSingleTx(){let el=document.getElementById('singleReceiptCapture');if(!el) return;let c=await html2canvas(el,{scale:2,backgroundColor:'#ffffff'});c.toBlob(async b=>{let f=new File([b],(selectedTx?.id||'receipt')+'.png',{type:'image/png'});if(navigator.share&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Explorer Bank Receipt'});return;}catch(e){}}let a=document.createElement('a');a.download=f.name;a.href=URL.createObjectURL(b);a.click();});} 
 render();showPage('home');
 </script> 
+
+<script>
+/* Explorer Bank Supabase integration. Existing page markup and styles are retained. */
+(function(){
+  const SUPABASE_URL = 'https://apzhuubpuhqxrhpxuxll.supabase.co';
+  const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_VqZlcsEtfB-I__ZkWYCYzw__9l2CTF';
+  const CREATE_CUSTOMER_URL = SUPABASE_URL + '/functions/v1/create-demo-customer';
+  const TRANSFER_PIN_URL = SUPABASE_URL + '/functions/v1/transfer-pin';
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  });
+  window.explorerBankSupabase = sb;
+  let signedInUser = null;
+  let pendingCustomer = null;
+
+  function profileToCustomer(row, authUser, userId){
+    const p = row && row.profile_data && typeof row.profile_data === 'object' ? row.profile_data : {};
+    const checking = Number(p.checking || 0), savings = Number(p.savings || 0);
+    return {
+      id: userId || authUser.user_metadata?.user_id || '',
+      name: row.full_name || authUser.user_metadata?.full_name || 'Customer',
+      email: authUser.email || '', phone: p.phone || '', address: p.address || '',
+      dob: p.dob || '', gender: p.gender || '', occupation: p.occupation || '',
+      curr: p.currency || 'USD', checking, savings, loanBalance: Number(p.loanBalance || 0),
+      btcBalance: Number(p.btcBalance || 0), btcAddress: p.btcAddress || '',
+      currAcct: p.checkingAccount || row.account_number || '',
+      savAcct: p.savingsAccount || '', routing: p.routing || '', swift: p.swift || '',
+      created: p.createdDate || '', frozen: !!p.frozen,
+      cardNum: '•••• •••• ••••', cardExpiry: '', cardCvv: '',
+      txs: [], notifications: [], beneficiaries: [], loanApps: [], profilePic: ''
+    };
+  }
+
+  async function getOwnProfile(user, userId){
+    const {data, error} = await sb.from('bank_customers').select('*').eq('user_id', user.id).single();
+    if(error) throw error;
+    return profileToCustomer(data, user, userId);
+  }
+
+  // Customer User ID is mapped to the synthetic Auth email created by the Edge Function.
+  window.goOTP = async function(){
+    const userId = document.getElementById('logID').value.trim();
+    const password = document.getElementById('logPass').value;
+    if(!userId || !password){ alert('Enter your User ID and password.'); return; }
+    const syntheticEmail = userId.toLowerCase() + '@login.explorerbank.invalid';
+    const {data, error} = await sb.auth.signInWithPassword({email: syntheticEmail, password});
+    if(error){ alert('Login failed: ' + error.message); return; }
+    try {
+      signedInUser = data.user;
+      pendingCustomer = await getOwnProfile(data.user, userId);
+      currentUser = pendingCustomer;
+      showPage('otp');
+      alert('Verification code sent — Demo OTP: 232572');
+    } catch(e){
+      await sb.auth.signOut(); signedInUser = null; pendingCustomer = null; currentUser = null;
+      alert('Your customer profile could not be loaded: ' + e.message);
+    }
+  };
+
+  // Keep the original OTP screen and demo OTP behaviour intact.
+  window.goUnlock = function(){
+    if(document.getElementById('otpInput').value !== '232572'){
+      document.getElementById('otpMsg').innerText = 'Incorrect code. Demo OTP is 232572'; return;
+    }
+    if(!pendingCustomer || !signedInUser){ alert('Please sign in again.'); showPage('login'); return; }
+    currentUser = pendingCustomer;
+    addNotif(currentUser, 'Login Notification', 'You successfully logged in on ' + fmtDate(new Date()) + '.');
+    loadDashboard(currentUser); showPage('dash');
+    document.getElementById('welcomeName').innerText = currentUser.name;
+    document.getElementById('welcomePopup').classList.remove('hidden');
+  };
+
+  window.adminLogin = async function(){
+    const email = document.getElementById('adminEmail').value.trim().toLowerCase();
+    const password = document.getElementById('adminPass').value;
+    const msg = document.getElementById('adminLoginMsg'); msg.innerText = '';
+    if(!email || !password){ msg.innerText = 'Enter your admin email and password.'; return; }
+    const {data, error} = await sb.auth.signInWithPassword({email, password});
+    if(error){ msg.innerText = 'Admin login failed: ' + error.message; return; }
+    const {data: userData, error: userError} = await sb.auth.getUser();
+    const user = userData && userData.user;
+    if(userError || !user || user.app_metadata?.role !== 'admin'){
+      await sb.auth.signOut(); isAdmin = false;
+      msg.innerText = 'Access denied. This account does not have the trusted admin role.'; return;
+    }
+    signedInUser = user; isAdmin = true;
+    // Admin listing depends on an existing RLS policy allowing trusted admins to read rows.
+    const {data: rows, error: listError} = await sb.from('bank_customers').select('*');
+    if(!listError && Array.isArray(rows)){
+      customers = rows.map(r => {
+        const uid = r.profile_data?.userId || r.account_number || '';
+        return profileToCustomer(r, {email:''}, uid);
+      });
+    }
+    showPage('admin'); render();
+    if(listError) alert('Admin signed in, but customer listing is blocked by the current bank_customers Row Level Security policy. Customer creation can still be attempted through the protected Edge Function.');
+  };
+
+  async function callTransferPin(payload, token){
+    const response = await fetch(TRANSFER_PIN_URL, {method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token,'apikey':SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify(payload)});
+    const result = await response.json().catch(()=>({}));
+    if(!response.ok) throw new Error(result.error || result.message || 'Transfer PIN service failed.');
+    return result;
+  }
+  window.verifyExplorerTransferPin = async function(pin, token){ return callTransferPin({action:'verify',pin}, token); };
+  window.adminResetTransferPin = async function(customerUserId){
+    if(!isAdmin || !signedInUser){alert('Please sign in as Admin.');return;}
+    const pin = prompt('Enter a new 4-digit Transfer PIN for customer '+customerUserId+':');
+    if(pin===null)return;
+    if(!/^\d{4}$/.test(pin)){alert('PIN must contain exactly 4 digits.');return;}
+    const {data} = await sb.auth.getSession(); const token=data?.session?.access_token;
+    try{await callTransferPin({action:'set',customerUserId,pin},token);alert('Transfer PIN updated successfully.');}
+    catch(e){alert('Could not reset PIN: '+e.message);}
+  };
+
+  window.adminCreate = async function(){
+    if(!isAdmin || !signedInUser){ alert('Please sign in as an administrator first.'); return; }
+    const name = document.getElementById('aName').value.trim();
+    const contactEmail = document.getElementById('aEmail').value.trim();
+    const password = document.getElementById('aPass').value;
+    const initialPin = document.getElementById('aPin').value.trim();
+    if(!name || !contactEmail || !password){ alert('Enter the customer name, contact email and password.'); return; }
+    if(!/^\d{4}$/.test(initialPin)){ alert('Enter a 4-digit Transfer PIN for this customer.'); return; }
+    const checking = num(document.getElementById('aChecking').value);
+    const savings = num(document.getElementById('aSavings').value);
+    const currency = document.getElementById('aCurr').value;
+    const userId = 'EXP' + Math.floor(100000 + Math.random()*900000);
+    const checkingAccount = 'EXPL' + Math.floor(1000000000 + Math.random()*9000000000);
+    const savingsAccount = 'EXPL' + Math.floor(1000000000 + Math.random()*9000000000);
+    const accountNumber = checkingAccount;
+    const profileData = {
+      userId,
+      phone: document.getElementById('aPhone').value.trim(),
+      address: document.getElementById('aAddress').value.trim(),
+      dob: document.getElementById('aDOB').value,
+      gender: document.getElementById('aGender').value,
+      occupation: document.getElementById('aOccupation').value.trim(),
+      currency, checking, savings, loanBalance: 0, btcBalance: 0,
+      btcAddress: genBTCAddr(), checkingAccount, savingsAccount,
+      routing: genRouting(), swift: genSwift(),
+      createdDate: document.getElementById('aCreated').value || new Date().toISOString().slice(0,10),
+      frozen: false
+    };
+    const {data: sessionData} = await sb.auth.getSession();
+    const token = sessionData?.session?.access_token;
+    if(!token){ alert('Your admin session has expired. Please sign in again.'); return; }
+    const button = document.querySelector('button[onclick="adminCreate()"]');
+    if(button){ button.disabled = true; button.textContent = 'Creating account…'; }
+    try {
+      const response = await fetch(CREATE_CUSTOMER_URL, {
+        method: 'POST',
+        headers: { 'Content-Type':'application/json', 'Authorization':'Bearer '+token, 'apikey':SUPABASE_PUBLISHABLE_KEY },
+        body: JSON.stringify({ userId, fullName:name, password, accountNumber, profileData })
+      });
+      const result = await response.json().catch(()=>({}));
+      if(!response.ok) throw new Error(result.error || result.message || ('Request failed ('+response.status+')'));
+      const createdId = result.userId || result.user_id || result.id || userId;
+      await callTransferPin({ action:'set', customerUserId:createdId, pin:initialPin }, token);
+      const c = profileToCustomer({full_name:name, account_number:accountNumber, profile_data:profileData}, {email:contactEmail}, createdId);
+      customers.unshift(c); render();
+      document.getElementById('aMsg').innerText = 'Account created successfully. User ID: ' + createdId;
+      document.getElementById('newCustBox').classList.remove('hidden');
+      document.getElementById('newCustInfo').innerHTML = '<b>Name:</b> '+name+'<br><b>User ID:</b> '+createdId+'<br><b>Checking:</b> '+checkingAccount+'<br><b>Savings:</b> '+savingsAccount+'<br><b>Contact email:</b> '+contactEmail;
+      lastCreated = createdId;
+      document.getElementById('aPass').value = '';
+      document.getElementById('aPin').value = '';
+    } catch(e){
+      document.getElementById('aMsg').innerText = 'Account creation failed: ' + e.message;
+      alert('Account creation failed: ' + e.message);
+    } finally { if(button){ button.disabled = false; button.textContent = 'Create Account → Generate User ID + Card'; } }
+  };
+
+  window.adminLogout = async function(){
+    await sb.auth.signOut(); signedInUser = null; isAdmin = false; customers = [];
+    showPage('home'); alert('Admin logged out.');
+  };
+  window.logout = async function(){
+    if(currentUser) addNotif(currentUser, 'Logout Notification', 'You logged out.');
+    await sb.auth.signOut(); signedInUser = null; pendingCustomer = null; currentUser = null;
+    updateTopButton(); showPage('home');
+  };
+
+  // No browser storage for customer records, passwords, transfer PINs or card data.
+  window.saveCust = function(){};
+  window.loadCust = function(){};
+  customers = [];
+})();
+</script>
+
 </body></html>
